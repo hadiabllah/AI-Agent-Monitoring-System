@@ -497,3 +497,29 @@ h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.1px; }
   .user-grid { grid-template-columns: minmax(0, 1fr); }
   .hide-sm { display: none; }
 }
+
+/* ---------- Log in / sign up ---------- */
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.auth-card {
+  width: 100%; max-width: 380px; padding: 24px; display: flex; flex-direction: column; gap: 14px;
+}
+.auth-card h2 { font-size: 18px; margin-top: 8px; }
+.auth-card label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.auth-card small { font-size: 11px; }
+.auth-error {
+  font-size: 13px; color: var(--critical); background: var(--critical-soft);
+  border-radius: 8px; padding: 8px 10px;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 9px 12px; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent); opacity: 0.9; }
+.auth-switch { font-size: 13px; text-align: center; }
+.auth-switch .link { font-size: 13px; color: var(--ink); }
+
+/* ---------- Connect agents ---------- */
+.token-row { flex-wrap: wrap; align-items: center; }
+.token {
+  display: inline-block; font-size: 12px; padding: 6px 10px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border); max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.settings-error { margin: 0 0 16px; }

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AGENT_NAMES } from "../constants.js";
 import { RANGES } from "../lib.js";
 import { DEFAULT_SETTINGS, useSettings } from "../settings.jsx";
 
 const SECTIONS = [
+  ["connect", "Connect agents"],
   ["appearance", "Appearance"],
   ["defaults", "Dashboard defaults"],
   ["feed", "Feed"],
@@ -39,6 +40,8 @@ export default function SettingsPage({ events, conn, onClear }) {
           </div>
           <button type="button" className="btn" onClick={reset} disabled={isDefault}>Reset to defaults</button>
         </header>
+
+        <ConnectSection />
 
         <Section id="appearance" title="Appearance">
           <Row label="Theme" hint="Auto follows your operating system.">
@@ -106,7 +109,7 @@ export default function SettingsPage({ events, conn, onClear }) {
               <button type="button" className="btn" disabled={!events.length} onClick={() => exportCsv(events)}>CSV</button>
             </div>
           </Row>
-          <Row label="Clear all events" hint="Deletes every recorded event from the server's store. This cannot be undone." danger>
+          <Row label="Clear all events" hint="Deletes all of your recorded sessions and events from the server. This cannot be undone." danger>
             <button
               type="button"
               className="btn danger"
@@ -130,6 +133,64 @@ export default function SettingsPage({ events, conn, onClear }) {
         </Section>
       </main>
     </div>
+  );
+}
+
+// Shows the account's agent token and the commands that link this machine's agents to it.
+function ConnectSection() {
+  const [token, setToken] = useState(null);
+  const [error, setError] = useState("");
+  const [shown, setShown] = useState(false);
+  const [copied, setCopied] = useState("");
+
+  const load = (method = "GET") =>
+    fetch("/api/auth/token", { method })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Server answered ${res.status}`))))
+      .then((d) => { setToken(d.token); setError(""); })
+      .catch((err) => setError(err.message));
+
+  useEffect(() => { load(); }, []);
+
+  const copy = async (text, what) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(""), 1500);
+    } catch {
+      setError("Could not copy: select the text and copy it by hand.");
+    }
+  };
+
+  const regenerate = () =>
+    window.confirm("Make a new token? Agents using the old one stop reporting until you run the connect command again.") &&
+    load("POST");
+
+  const connectCmd = `npm run connect -- ${token || "<token>"}`;
+  const masked = token ? `${token.slice(0, 7)}${"•".repeat(20)}${token.slice(-4)}` : "Loading…";
+
+  return (
+    <Section id="connect" title="Connect agents" note="Sessions are saved under the account whose token the agent sends.">
+      <Row label="Your agent token" hint="Lets agents post sessions to your account. Treat it like a password.">
+        <div className="btn-row token-row">
+          <code className="token mono">{shown ? token || "Loading…" : masked}</code>
+          <button type="button" className="btn" disabled={!token} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
+          <button type="button" className="btn" disabled={!token} onClick={() => copy(token, "token")}>{copied === "token" ? "Copied" : "Copy"}</button>
+        </div>
+      </Row>
+      <Row label="1. Save it on this machine" hint="Run in the agent-monitor folder. It goes in ~/.agent-monitor/config.json, never in your projects.">
+        <div className="btn-row token-row">
+          <code className="token mono">npm run connect -- {shown ? token : "am_…"}</code>
+          <button type="button" className="btn" disabled={!token} onClick={() => copy(connectCmd, "cmd")}>{copied === "cmd" ? "Copied" : "Copy"}</button>
+        </div>
+      </Row>
+      <Row label="2. Add the hooks to a project" hint="Once per project Claude Code works on. Codex needs no extra step.">
+        <code className="token mono">npm run install-hooks -- C:/path/to/project</code>
+      </Row>
+      <Row label="New token" hint="Stops the old token working, e.g. if it leaked." danger>
+        <button type="button" className="btn danger" disabled={!token} onClick={regenerate}>Regenerate</button>
+      </Row>
+      {error && <p className="auth-error settings-error" role="alert">{error}</p>}
+    </Section>
   );
 }
 

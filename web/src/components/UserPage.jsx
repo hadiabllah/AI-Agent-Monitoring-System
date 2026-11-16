@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AGENTS, AGENT_NAMES } from "../constants.js";
 import { buildSessions, shortPath, timeAgo, useNow } from "../lib.js";
 import { useProfile, useSettings } from "../settings.jsx";
+import { useAuth } from "../auth.jsx";
 
 const COLORS = [["claude", "Blue"], ["codex", "Orange"], ["ink", "Ink"]];
 const HEATMAP_WEEKS = 26;
@@ -29,21 +30,24 @@ export default function UserPage({ events }) {
   const { settings } = useSettings();
   const now = useNow(60000);
   const stats = useMemo(() => computeStats(events, now, settings.idleMinutes * 60e3), [events, now, settings.idleMinutes]);
-  const displayName = profile.name.trim() || "You";
+  const { user, logout } = useAuth();
+  const displayName = profile.name.trim() || user.name;
 
   return (
     <div className="user-layout">
       <section className="card user-hero">
         <div className={`avatar big ${profile.color}`} aria-hidden="true">
-          {initials(profile.name) || <PersonIcon />}
+          {initials(displayName) || <PersonIcon />}
         </div>
         <div className="user-id">
           <h1>{displayName}</h1>
+          <p className="muted">{user.email}</p>
           <p className="muted">
             {profile.role.trim() && <>{profile.role.trim()} · </>}
             {stats.first ? `Using agents since ${new Date(stats.first).toLocaleDateString(undefined, { dateStyle: "medium" })}` : "No agent activity recorded yet"}
           </p>
         </div>
+        <button type="button" className="btn user-edit" onClick={logout}>Log out</button>
         <ProfileForm profile={profile} onChange={update} />
       </section>
 
@@ -166,7 +170,7 @@ function ProfileForm({ profile, onChange }) {
           ))}
         </div>
       </div>
-      <p className="muted">Saved in this browser only.</p>
+      <p className="muted">Display name, role and colour are saved in this browser only.</p>
       <button type="submit" className="btn">Done</button>
     </form>
   );

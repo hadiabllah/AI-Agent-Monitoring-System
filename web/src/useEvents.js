@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "./auth.jsx";
 
 // Loads past events, then listens on /stream for new ones.
 export function useEvents() {
   const [events, setEvents] = useState([]);
   const [conn, setConn] = useState({ state: "", title: "Connecting…" });
   const [loaded, setLoaded] = useState(false);
+  const { expired } = useAuth();
 
   const dropSession = (agent, sessionId) =>
     setEvents((prev) => prev.filter((e) => !(e.agent === agent && e.sessionId === sessionId)));
@@ -14,14 +16,24 @@ export function useEvents() {
     let cancelled = false;
 
     fetch("/api/events")
-      .then((res) => res.json())
+      .then((res) => {
+        if (res.status === 401) {
+          expired();
+          throw new Error("Not logged in");
+        }
+        return res.json();
+      })
       .then((past) => {
         if (cancelled) return;
         setEvents(past);
         setLoaded(true);
         source = new EventSource("/stream");
         source.onopen = () => setConn({ state: "live", title: "Connected" });
-        source.onerror = () => setConn({ state: "down", title: "Disconnected, retrying…" });
+        source.onerror = () => {
+          setConn({ state: "down", title: "Disconnected, retrying…" });
+          // The stream also fails when the login has expired: check, and go back to log in.
+          fetch("/api/auth/me").then((res) => res.status === 401 && expired()).catch(() => {});
+        };
         source.onmessage = (msg) => {
           const event = JSON.parse(msg.data);
           if (event.type === "__cleared") setEvents([]);

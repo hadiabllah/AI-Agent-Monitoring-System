@@ -3,6 +3,7 @@ import { useEvents } from "./useEvents.js";
 import { AGENTS, AGENT_NAMES } from "./constants.js";
 import { RANGES, buildSessions, sessionKey, useNow } from "./lib.js";
 import { useRoute, useSettings } from "./settings.jsx";
+import { AuthPage, useAuth } from "./auth.jsx";
 import TopBar from "./components/TopBar.jsx";
 import Filters from "./components/Filters.jsx";
 import Kpis from "./components/Kpis.jsx";
@@ -15,6 +16,13 @@ import SettingsPage from "./components/SettingsPage.jsx";
 import UserPage from "./components/UserPage.jsx";
 
 export default function App() {
+  const { user } = useAuth();
+  if (user === undefined) return <div className="auth-page muted">Loading…</div>;
+  if (!user) return <AuthPage />;
+  return <Monitor />;
+}
+
+function Monitor() {
   const { events, conn, clear, deleteSession, loaded } = useEvents();
   const { settings } = useSettings();
   const route = useRoute();

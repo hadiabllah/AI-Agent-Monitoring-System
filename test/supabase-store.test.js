@@ -41,7 +41,7 @@ test.beforeEach(() => (requests.length = 0));
 const event = (over = {}) => ({
   id: "11111111-1111-1111-1111-111111111111", agent: "codex", sessionId: "s1",
   timestamp: "2026-11-09T10:00:00Z", type: "command", status: "completed",
-  summary: "$ ls", cwd: "/app", raw: { a: 1 }, ...over,
+  summary: "$ ls", cwd: "/app", raw: { a: 1 }, userId: "u1", ...over,
 });
 
 test("store/index picks Supabase when keys are set", () => {
@@ -55,9 +55,10 @@ test("add() creates the session once, then inserts events with the right columns
   const eventPosts = requests.filter((r) => r.url === "/rest/v1/events");
   assert.strictEqual(sessionPosts.length, 1, "session should only be created once");
   assert.match(sessionPosts[0].headers.prefer, /ignore-duplicates/);
-  assert.deepStrictEqual(sessionPosts[0].body, { id: "s1", agent: "codex", project_path: "/app", started_at: "2026-11-09T10:00:00Z" });
+  assert.deepStrictEqual(sessionPosts[0].body, { id: "s1", agent: "codex", user_id: "u1", project_path: "/app", started_at: "2026-11-09T10:00:00Z" });
   assert.strictEqual(eventPosts.length, 2);
   assert.strictEqual(eventPosts[0].body.session_id, "s1");
+  assert.strictEqual(eventPosts[0].body.user_id, "u1");
   assert.strictEqual(eventPosts[0].body.created_at, "2026-11-09T10:00:00Z");
   assert.strictEqual(eventPosts[0].headers.apikey, "test-key");
   assert.strictEqual(eventPosts[0].headers.authorization, "Bearer test-key");
@@ -71,17 +72,18 @@ test("task_done marks the session as ended", async () => {
   assert.deepStrictEqual(patch.body, { ended_at: "2026-11-09T10:00:00Z" });
 });
 
-test("list() returns events oldest-first in the standard format", async () => {
-  const events = await store.list();
+test("list() returns one user's events oldest-first in the standard format", async () => {
+  const events = await store.list("u1");
+  assert.match(requests[0].url, /&user_id=eq\.u1&/);
   assert.deepStrictEqual(events.map((e) => e.id), ["e1", "e2"]);
   assert.deepStrictEqual(Object.keys(events[0]).sort(), ["agent", "cwd", "id", "sessionId", "status", "summary", "timestamp", "type"]);
   assert.strictEqual(events[0].cwd, "/app");
 });
 
-test("clear() deletes events and sessions with a filter", async () => {
-  await store.clear();
+test("clear() deletes only that user's events and sessions", async () => {
+  await store.clear("u1");
   const deletes = requests.filter((r) => r.method === "DELETE").map((r) => r.url);
-  assert.deepStrictEqual(deletes, ["/rest/v1/events?id=not.is.null", "/rest/v1/sessions?id=not.is.null"]);
+  assert.deepStrictEqual(deletes, ["/rest/v1/events?user_id=eq.u1", "/rest/v1/sessions?user_id=eq.u1"]);
 });
 
 test("a Supabase error is thrown with its message", async () => {
@@ -89,9 +91,9 @@ test("a Supabase error is thrown with its message", async () => {
   await assert.rejects(store.add(event({ sessionId: "s-new" })), /failed \(400\).*check constraint/);
 });
 
-test("removeSession() deletes one session row (events cascade)", async () => {
-  await store.removeSession("codex", "s 1");
+test("removeSession() deletes one of the user's session rows (events cascade)", async () => {
+  await store.removeSession("u1", "codex", "s 1");
   const del = requests.find((r) => r.method === "DELETE");
-  assert.strictEqual(del.url, "/rest/v1/sessions?id=eq.s%201&agent=eq.codex");
+  assert.strictEqual(del.url, "/rest/v1/sessions?id=eq.s%201&agent=eq.codex&user_id=eq.u1");
   assert.strictEqual(del.headers.prefer, "return=representation");
 });

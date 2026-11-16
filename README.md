@@ -48,6 +48,18 @@ npm test
 While working on the dashboard, run `npm start` in one terminal and `npm run dev:web` in another, then
 open http://localhost:5173. It reloads as you edit `web/src/`, and sends API calls to the server on port 4000.
 
+## Link your agents to your account
+
+Sessions are saved under the account that sent them, and each user only sees their own. Sign up on the
+dashboard, open **Settings → Connect agents**, copy your agent token, then run once on each machine:
+
+```bash
+npm run connect -- am_your_token_here
+```
+
+The token is saved in `~/.agent-monitor/config.json` (or set `AGENT_MONITOR_TOKEN` instead). The hook,
+the Codex runner and `npm run samples` all send it; events without a valid token are rejected.
+
 ## Connect Claude Code
 
 ```bash

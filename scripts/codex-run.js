@@ -9,12 +9,18 @@
 const { spawn } = require("child_process");
 const readline = require("readline");
 const crypto = require("crypto");
+const { authHeaders, readToken } = require("../hooks/token");
 
 const url = process.env.AGENT_MONITOR_URL || "http://localhost:4000/events/codex";
 const args = process.argv.slice(2);
 if (args.length === 0) {
   console.error('Usage: node scripts/codex-run.js "<task prompt>" [extra codex exec flags]');
   process.exit(1);
+}
+
+if (!readToken()) {
+  console.error("No agent token: Codex activity will not reach your dashboard.");
+  console.error("Copy it from Settings -> Connect agents, then run: npm run connect -- <token>");
 }
 
 const sessionId = `codex-${crypto.randomUUID().slice(0, 8)}`;
@@ -30,7 +36,7 @@ const post = (event) =>
   (queue = queue.then(() =>
     fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(),
       body: JSON.stringify({ sessionId, event }),
     }).catch(() => console.error("(Agent Monitor not reachable — is `npm start` running?)"))
   ));

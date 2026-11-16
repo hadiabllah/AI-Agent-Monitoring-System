@@ -1,8 +1,10 @@
 import { useProfile } from "../settings.jsx";
+import { useAuth } from "../auth.jsx";
 
 export default function TopBar({ conn, route }) {
   const { profile } = useProfile();
-  const name = profile.name.trim().split(/\s+/)[0] || "";
+  const { user, logout } = useAuth();
+  const name = (profile.name.trim() || user?.name || "").split(/\s+/)[0] || "";
   const initial = name[0]?.toUpperCase();
   return (
     <header className="topbar">
@@ -28,6 +30,7 @@ export default function TopBar({ conn, route }) {
           <span className={`avatar avatar-mini ${profile.color}`} aria-hidden="true">{initial || "?"}</span>
           {name || "User"}
         </a>
+        <button type="button" className="btn ghost" onClick={logout}>Log out</button>
       </nav>
       <span className={`conn ${conn.state}`} role="status">
         <span className="conn-dot" aria-hidden="true" />
